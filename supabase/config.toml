@@ -1,0 +1,19 @@
+# Configuración del proyecto de Supabase del tablero.
+# Solo declara lo que usa /tablero; lo demás queda como esté en el proyecto.
+# Se aplica con:  npx supabase config push --remote=<ref del proyecto>
+project_id = "concorde-tablero"
+
+[auth]
+# La dirección donde está publicado Concorde. Cámbiala por la de tu sitio.
+site_url = "https://concorde-v2-theta.vercel.app"
+# Nadie se registra solo: las cuentas las crea un admin desde el tablero.
+enable_signup = false
+minimum_password_length = 8
+# El token de acceso dura 10 minutos y se renueva solo. Es también lo máximo que
+# tarda en perder el acceso alguien a quien se le quita la cuenta.
+jwt_expiry = 600
+
+[auth.email]
+# Entrar con correo y contraseña. Sin correos de confirmación: la cuenta nace confirmada.
+enabled = true
+enable_confirmations = false

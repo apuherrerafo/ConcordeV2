@@ -3,12 +3,12 @@
  *
  * No hay base de datos: es UN archivo JSON (`polish/estados.json`) con la forma
  * { "<slug>": "<columna>" }. Solo guarda los tickets que alguien movió; el resto sigue
- * en la columna que dice app/reporte/reportData.ts. En Vercel vive en Vercel Blob y
- * en local en `.datos-locales/` (ver app/api/almacen.ts).
+ * en la columna que dice app/reporte/reportData.ts. Dónde vive lo decide
+ * app/api/almacen.ts: Supabase en Vercel (o Vercel Blob mientras Supabase no esté
+ * conectado) y `.datos-locales/` en local.
  *
- * En Vercel sin Blob conectado responde `compartido: false` y el tablero guarda los
- * cambios en el navegador. Para conectarlo: Storage → Blob store PRIVADO → conectar
- * al proyecto (Vercel agrega la variable sola) y hacer un deploy nuevo.
+ * En Vercel sin ningún almacén responde `compartido: false` y el tablero guarda los
+ * cambios en el navegador.
  */
 
 import { Conflicto, escribir, hayAlmacen, leer as leerArchivo } from "@/app/api/almacen";

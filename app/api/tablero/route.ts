@@ -1,48 +1,47 @@
 /**
- * /api/tablero — pases, pesos y tarjetas propias del tablero /tablero.
+ * /api/tablero — lee y cambia el tablero /tablero.
  *
- * Igual que /api/polish: sin base de datos, UN archivo JSON (`polish/tablero.json`),
- * en Vercel Blob en producción y en `.datos-locales/` en local (app/api/almacen.ts).
- * El estado de los tickets de polish no está aquí, sigue en `polish/estados.json`.
+ * Quién puede hacerlo lo decide app/_lib/acceso.ts: hace falta haber entrado (en local
+ * sin Supabase no hay login). Quién hace cada cambio sale de la sesión, no de lo que
+ * mande el navegador.
  *
- * Cada POST trae UN cambio (ver `Op` en app/tablero/tableroData.ts). El servidor lee,
- * aplica ese cambio y escribe solo si nadie guardó en medio; si alguien lo hizo, vuelve
- * a leer y reintenta. Así dos personas moviendo cosas a la vez no se pisan.
+ * Cada POST trae UN cambio (ver `Op` en app/tablero/tableroData.ts) y se guarda con
+ * `cambiar` (libro.ts).
  */
 
-import { Conflicto, escribir, hayAlmacen, leer as leerArchivo } from "@/app/api/almacen";
-import { REPORT_ENTRIES } from "@/app/reporte/reportData";
-import { aplicar, leerOp, limpiarDatos, TABLERO_VACIO, type TableroDatos } from "@/app/tablero/tableroData";
+import { hayAlmacen } from "@/app/api/almacen";
+import { quienEntra } from "@/app/_lib/acceso";
+import { aplicar, leerOp, type Persona } from "@/app/tablero/tableroData";
+import { NoSeGuardo, POLISH, cambiar, leerTodo } from "./libro";
 
 export const dynamic = "force-dynamic";
-
-const ARCHIVO = "polish/tablero.json";
-const INTENTOS = 4;
-
-const SLUGS_POLISH = REPORT_ENTRIES.map(function aSlug(e) {
-  return e.slug;
-});
-
-async function leer(): Promise<{ datos: TableroDatos; version?: string }> {
-  const { texto, version } = await leerArchivo(ARCHIVO);
-  return { datos: texto ? limpiarDatos(JSON.parse(texto)) : TABLERO_VACIO, version };
-}
 
 function mensaje(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** La persona que hace la petición, o la respuesta de rechazo que corresponde. */
+async function identificar(): Promise<{ yo: Persona } | { rechazo: Response }> {
+  const acceso = await quienEntra();
+  if (acceso.tipo === "local" || acceso.tipo === "sesion") return { yo: acceso.yo };
+  if (acceso.tipo === "sin-configurar") return { rechazo: Response.json({ ok: false, error: "el login no está configurado" }, { status: 503 }) };
+  return { rechazo: Response.json({ ok: false, error: "hay que entrar de nuevo" }, { status: 401 }) };
+}
+
 export async function GET(): Promise<Response> {
-  if (!hayAlmacen()) return Response.json({ compartido: false, datos: TABLERO_VACIO });
+  const quien = await identificar();
+  if ("rechazo" in quien) return quien.rechazo;
+  if (!hayAlmacen()) return Response.json({ ok: false, error: "no hay almacén conectado" }, { status: 503 });
   try {
-    const { datos } = await leer();
-    return Response.json({ compartido: true, datos });
+    return Response.json({ ok: true, ...(await leerTodo()) });
   } catch (e) {
-    return Response.json({ compartido: false, datos: TABLERO_VACIO, error: mensaje(e) }, { status: 500 });
+    return Response.json({ ok: false, error: mensaje(e) }, { status: 500 });
   }
 }
 
 export async function POST(req: Request): Promise<Response> {
+  const quien = await identificar();
+  if ("rechazo" in quien) return quien.rechazo;
   const op = leerOp(
     await req.json().catch(function sinCuerpo() {
       return null;
@@ -52,21 +51,10 @@ export async function POST(req: Request): Promise<Response> {
   if (!hayAlmacen()) return Response.json({ ok: false, error: "no hay almacén conectado" }, { status: 503 });
 
   try {
-    for (let intento = 0; intento < INTENTOS; intento++) {
-      const { datos, version } = await leer();
-      const siguiente = aplicar(datos, op, SLUGS_POLISH);
-      // El cambio ya no aplica (p. ej. el pase se borró): no hay nada que escribir.
-      if (siguiente === datos) return Response.json({ ok: true, datos });
-      try {
-        await escribir(ARCHIVO, JSON.stringify(siguiente, null, 2), version);
-        return Response.json({ ok: true, datos: siguiente });
-      } catch (e) {
-        if (e instanceof Conflicto) continue;
-        throw e;
-      }
-    }
-    return Response.json({ ok: false, error: "no se pudo guardar, intenta de nuevo" }, { status: 409 });
+    const ahora = new Date().toISOString();
+    const todo = await cambiar((actual) => aplicar(actual, op, { polish: POLISH, yo: quien.yo, ahora }));
+    return Response.json({ ok: true, ...todo });
   } catch (e) {
-    return Response.json({ ok: false, error: mensaje(e) }, { status: 500 });
+    return Response.json({ ok: false, error: mensaje(e) }, { status: e instanceof NoSeGuardo ? 409 : 500 });
   }
 }
