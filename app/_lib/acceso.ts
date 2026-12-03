@@ -62,7 +62,7 @@ export async function clienteServidor(): Promise<ReturnType<typeof createServerC
 function personaLocal(): Persona {
   let usuario = "local";
   try {
-    usuario = os.userInfo().username || "local";
+    usuario = process.env.TABLERO_USUARIO || os.userInfo().username || "local";
   } catch {
     // Sin usuario del sistema: queda "local".
   }

@@ -12,7 +12,7 @@ Arriba, una franja con cuántas tarjetas hay en cada estado; luego los pases (lo
 
 | Dónde | Login | Datos |
 | --- | --- | --- |
-| Local (`npm run dev`) | Correo y contraseña, si `.env.local` tiene las variables de Supabase. Sin ellas no hay login y eres el usuario de tu computadora. | `.datos-locales/polish/*.json` (git lo ignora) |
+| Local (`npm run dev`) | Correo y contraseña, si `.env.local` tiene las variables de Supabase. Sin ellas no hay login y eres `TABLERO_USUARIO` o, si falta, el usuario de tu computadora. | `.datos-locales/polish/*.json` (git lo ignora) |
 | Vercel | Correo y contraseña, obligatorio | Supabase, tabla `tablero_archivos` |
 
 Solo `/tablero` pide login. El resto de Concorde, incluido `/polish`, sigue abierto.
@@ -76,6 +76,7 @@ Solo en local:
 | --- | --- |
 | `TABLERO_LOGIN=0` | Apaga el login aunque estén las variables. |
 | `TABLERO_DATOS=supabase` | Lee y guarda en Supabase en vez de en `.datos-locales/`. Ojo: son los datos reales. |
+| `TABLERO_USUARIO=ahuacchillo` | Sin login, el nombre con que entras. Si falta, el usuario de la computadora. |
 
 ### Los datos que ya estaban en Vercel Blob
 
