@@ -81,7 +81,7 @@ function sinPunteroFino(): boolean {
 }
 
 const STYLES = `
-  .pk-board { display: grid; grid-template-columns: repeat(4, minmax(248px, 1fr)); gap: 16px; align-items: start; }
+  .pk-board { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 16px; align-items: start; }
   @media (max-width: 1120px) { .pk-board { overflow-x: auto; padding-bottom: 8px; } }
   .pk-col { background: var(--ui-border-soft); border-radius: 14px; border-top: 3px solid var(--pk-tone); padding: 12px; transition: background 0.15s, box-shadow 0.15s; }
   .pk-col[data-over="true"] { background: var(--ui-accent-soft); box-shadow: inset 0 0 0 2px var(--ui-accent); }

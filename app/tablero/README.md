@@ -2,6 +2,12 @@
 
 `/tablero`: lo que Growth le pide a dev y en qué pase sale.
 
+Arriba, una franja con cuántas tarjetas hay en cada estado; luego los pases (lo que viene y lo que salió) y al final los pedidos.
+
+- **Estados**: Por hacer, En progreso, Bloqueado (con motivo), QA y Listo. QA guarda la clave `en-revision` de antes, así que los datos viejos no se migran.
+- **Peso** (esfuerzo de dev, 1 a 3) e **impacto** (Bajo, Medio, Alto) van aparte. Impacto alto con peso 1 es **quick win** y la tarjeta lo dice.
+- **Por qué importa**: una línea que se ve en la tarjeta sin abrirla.
+
 ## Cómo corre
 
 | Dónde | Login | Datos |

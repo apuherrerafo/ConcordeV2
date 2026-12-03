@@ -21,7 +21,9 @@ export interface PolishColumn {
 export const POLISH_COLUMNS: PolishColumn[] = [
   { status: "pendiente", label: "Por hacer", hint: "Ticket creado, IT aún no lo toma", tone: "#94a3b8" },
   { status: "en-progreso", label: "En progreso", hint: "IT lo está corrigiendo", tone: "#4f2ed8" },
-  { status: "en-revision", label: "En revisión", hint: "Corregido, falta compararlo con Concorde", tone: "#f97316" },
+  { status: "bloqueado", label: "Bloqueado", hint: "No puede avanzar: el motivo va en la tarjeta", tone: "#dc2626" },
+  // ponytail: la clave sigue siendo "en-revision" (solo cambió el nombre visible a QA), así los datos guardados no se migran.
+  { status: "en-revision", label: "QA", hint: "Corregido, falta probarlo contra Concorde", tone: "#f97316" },
   { status: "corregido", label: "Listo", hint: "Ya está igual que Concorde", tone: "#16a34a" },
 ];
 

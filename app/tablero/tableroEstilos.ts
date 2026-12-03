@@ -287,6 +287,24 @@ export const ESTILOS = `
   .tb-entrega .tb-field__hint { flex-basis: 100%; color: #166534; }
   .tb-note--ok { color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; }
 
+  /* Franja-resumen: cuántas tarjetas hay en cada estado, de un vistazo */
+  .tb-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; list-style: none; margin: 0 0 32px; padding: 0; }
+  .tb-resumen li { display: flex; flex-direction: column; gap: 4px; background: #fff; border: 1px solid var(--ui-border); border-top: 3px solid var(--tb-tone, var(--ui-border)); border-radius: 12px; padding: 12px 16px; }
+  .tb-resumen li[data-cero="true"] { opacity: 0.55; }
+  .tb-resumen strong { font-size: 24px; font-weight: 800; line-height: 1; color: var(--ui-ink); }
+  .tb-resumen span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ui-body); }
+  .tb-resumen span i { width: 8px; height: 8px; border-radius: 50%; background: var(--tb-tone); }
+  .tb-resumen__qw { --tb-tone: #0f766e; }
+
+  /* Impacto, quick win, porqué y motivo de bloqueo en la tarjeta */
+  .tb-insignias { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .tb-qw, .tb-impacto { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
+  .tb-qw { color: #fff; background: #0f766e; }
+  .tb-impacto { color: #475569; background: var(--ui-border-soft); }
+  .tb-impacto[data-impacto="3"] { color: #9a3412; background: #ffedd5; }
+  .tb-linea { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--ui-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tb-linea--motivo { color: #b91c1c; font-weight: 600; }
+
   @media (prefers-reduced-motion: reduce) {
     .tb-card, .tb-pase, .tb-col, .tb-seg button, .tb-btn, .tb-icon, .tb-tomar, .tb-peso, .tb-add, .tb-bar i, .tb-cuenta > summary, .tb-fold > summary::before { transition: none; }
     .tb-dialog[open] .tb-dialog__in, .tb-skel, .tb-muelle { animation: none; }

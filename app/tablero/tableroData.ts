@@ -24,6 +24,19 @@ import { isPolishStatus, type PolishStatus } from "@/app/polish/polishData";
 export type Peso = 1 | 2 | 3;
 export const PESOS: Peso[] = [1, 2, 3];
 
+/** Lo que le importa al negocio: 1 bajo, 3 alto. Va aparte del peso (esfuerzo). */
+export type Impacto = 1 | 2 | 3;
+export const IMPACTOS: Array<{ valor: Impacto; label: string }> = [
+  { valor: 1, label: "Bajo" },
+  { valor: 2, label: "Medio" },
+  { valor: 3, label: "Alto" },
+];
+
+/** Quick win de verdad: impacto alto y poco esfuerzo. */
+export function esQuickWin(t: { impacto?: Impacto; peso?: Peso }): boolean {
+  return t.impacto === 3 && t.peso === 1;
+}
+
 /** Alguien del equipo. El id es su correo (con login) o un nombre corto (en local). */
 export interface Persona {
   id: string;
@@ -64,6 +77,11 @@ export interface Nota {
 
 export interface Ajuste {
   peso?: Peso;
+  impacto?: Impacto;
+  /** Por qué importa, en una línea. Se ve en la tarjeta sin abrirla. */
+  porque?: string;
+  /** Qué la tiene bloqueada. Se ve mientras el estado sea "bloqueado". */
+  motivo?: string;
   /** Id del pase en el que va. Sin pase y sin forward, está entre los pedidos. */
   pase?: string;
   /** Idea para más adelante, sin fecha. */
@@ -114,7 +132,19 @@ export interface Contexto {
 }
 
 export type Op =
-  | { op: "ajustar"; id: string; cambios: { peso?: Peso | null; pase?: string | null; forward?: boolean; status?: PolishStatus } }
+  | {
+      op: "ajustar";
+      id: string;
+      cambios: {
+        peso?: Peso | null;
+        impacto?: Impacto | null;
+        porque?: string | null;
+        motivo?: string | null;
+        pase?: string | null;
+        forward?: boolean;
+        status?: PolishStatus;
+      };
+    }
   /** tomar/soltar son sobre uno mismo; agregar/quitar/pasar llevan a quién. */
   | { op: "responsables"; id: string; accion: "tomar" | "soltar" }
   | { op: "responsables"; id: string; accion: "agregar" | "quitar" | "pasar"; a: string }
@@ -132,6 +162,7 @@ export type Op =
   | { op: "ordenar"; ids: string[] };
 
 const MAX_TITULO = 120;
+const MAX_LINEA = 140;
 const MAX_NOMBRE = 60;
 const MAX_PERSONA = 60;
 const MAX_NOTA = 1000;
@@ -239,6 +270,11 @@ function leerAjuste(v: unknown): Ajuste {
   const ajuste: Ajuste = {};
   if (!esObjeto(v)) return ajuste;
   if (esPeso(v.peso)) ajuste.peso = v.peso;
+  if (esPeso(v.impacto)) ajuste.impacto = v.impacto;
+  const porque = texto(v.porque, MAX_LINEA);
+  if (porque) ajuste.porque = porque;
+  const motivo = texto(v.motivo, MAX_LINEA);
+  if (motivo) ajuste.motivo = motivo;
   if (esId(v.pase)) ajuste.pase = v.pase;
   if (v.forward === true) ajuste.forward = true;
   if (Array.isArray(v.responsables)) {
@@ -304,6 +340,10 @@ export function leerOp(crudo: unknown): Op | null {
       const c = crudo.cambios;
       const cambios: Extract<Op, { op: "ajustar" }>["cambios"] = {};
       if (c.peso === null || esPeso(c.peso)) cambios.peso = c.peso;
+      if (c.impacto === null || esPeso(c.impacto)) cambios.impacto = c.impacto;
+      // Texto vacío es borrarlo.
+      if (c.porque === null || typeof c.porque === "string") cambios.porque = texto(c.porque, MAX_LINEA);
+      if (c.motivo === null || typeof c.motivo === "string") cambios.motivo = texto(c.motivo, MAX_LINEA);
       if (c.pase === null || esId(c.pase)) cambios.pase = c.pase;
       if (typeof c.forward === "boolean") cambios.forward = c.forward;
       if (isPolishStatus(c.status)) cambios.status = c.status;
@@ -403,6 +443,12 @@ export function aplicar(todo: Todo, op: Op, ctx: Contexto): Todo {
       const c = op.cambios;
       if (c.peso === null) delete ajuste.peso;
       else if (c.peso !== undefined) ajuste.peso = c.peso;
+      if (c.impacto === null) delete ajuste.impacto;
+      else if (c.impacto !== undefined) ajuste.impacto = c.impacto;
+      if (c.porque === null) delete ajuste.porque;
+      else if (c.porque !== undefined) ajuste.porque = c.porque;
+      if (c.motivo === null) delete ajuste.motivo;
+      else if (c.motivo !== undefined) ajuste.motivo = c.motivo;
       // Una tarjeta está en UN sitio: un pase, forward o los pedidos sin pase.
       if (c.pase === null) delete ajuste.pase;
       else if (c.pase !== undefined && hayPase(c.pase)) {
@@ -543,6 +589,9 @@ export interface Tarjeta {
   preview?: string;
   status: PolishStatus;
   peso?: Peso;
+  impacto?: Impacto;
+  porque?: string;
+  motivo?: string;
   pase?: string;
   forward: boolean;
   responsables: string[];

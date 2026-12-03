@@ -22,6 +22,8 @@ import {
   hoyIso,
   limpiarDatos,
   limpiarEstados,
+  IMPACTOS,
+  esQuickWin,
   nombreCorto,
   nuevoId,
   personaDe,
@@ -62,7 +64,9 @@ const EVENTO_LOCAL = "tablero:local";
 
 const COLUMNA = new Map(POLISH_COLUMNS.map((c) => [c.status, c]));
 /** En la barra, lo hecho a la izquierda: se lee como una barra que se va llenando. */
-const ORDEN_BARRA: PolishStatus[] = ["corregido", "en-revision", "en-progreso", "pendiente"];
+const ORDEN_BARRA: PolishStatus[] = ["corregido", "en-revision", "en-progreso", "bloqueado", "pendiente"];
+/** La franja de arriba: de lo que frena a lo que ya está. Las ideas forward no cuentan. */
+const RESUMEN: PolishStatus[] = ["bloqueado", "en-revision", "en-progreso", "pendiente", "corregido"];
 /** Tarjetas a la vista por columna antes de "Ver más": los pases quedan cerca. */
 const A_LA_VISTA = 4;
 const TODO_VACIO: Todo = { datos: TABLERO_VACIO, estados: {} };
@@ -160,7 +164,7 @@ function plural(n: number, uno: string, varios: string): string {
 function tipoDe(t: Tarjeta): { label: string; tipo: "polish" | "quick" | "forward" } {
   if (t.forward) return { label: "Forward", tipo: "forward" };
   if (t.esPolish) return { label: t.area ?? "Polish", tipo: "polish" };
-  return { label: "Quick win", tipo: "quick" };
+  return { label: "Pedido", tipo: "quick" };
 }
 
 function PesoBars({ peso }: { peso?: Peso }): JSX.Element {
@@ -332,6 +336,22 @@ function TarjetaCard(props: CardProps): JSX.Element {
       <button type="button" className="tb-card__title" draggable={false}>
         {t.titulo}
       </button>
+      {(esQuickWin(t) || t.impacto !== undefined) && (
+        <div className="tb-insignias">
+          {esQuickWin(t) && <span className="tb-qw">Quick win</span>}
+          {t.impacto !== undefined && <span className="tb-impacto" data-impacto={t.impacto}>Impacto {IMPACTOS[t.impacto - 1].label.toLowerCase()}</span>}
+        </div>
+      )}
+      {t.status === "bloqueado" && (
+        <p className="tb-linea tb-linea--motivo" title={t.motivo}>
+          Bloqueada: {t.motivo ?? "falta el motivo"}
+        </p>
+      )}
+      {t.porque && (
+        <p className="tb-linea" title={t.porque}>
+          {t.porque}
+        </p>
+      )}
 
       <div className="tb-card__foot">
         <span className="tb-estado">
@@ -692,6 +712,9 @@ export default function Tablero({
         ...base,
         status,
         peso: a.peso,
+        impacto: a.impacto,
+        porque: a.porque,
+        motivo: a.motivo,
         pase: a.pase && pasesVivos.has(a.pase) ? a.pase : undefined,
         forward: a.forward === true,
         responsables: a.responsables ?? [],
@@ -1039,11 +1062,11 @@ export default function Tablero({
           <ol className="tb-pasos">
             <li>
               <strong>Growth pide</strong>
-              Un polish, un quick win o una idea.
+              Un polish, un pedido o una idea, con su impacto y por qué.
             </li>
             <li>
               <strong>Dev pesa y toma</strong>
-              Peso del 1 al 3. El que la hace pulsa La tomo.
+              Peso (esfuerzo) del 1 al 3. Impacto alto + peso 1 es quick win.
             </li>
             <li>
               <strong>Sale en un pase</strong>
@@ -1062,7 +1085,78 @@ export default function Tablero({
         </p>
       )}
 
+      {!bloqueado && (
+        <ul className="tb-resumen" aria-label="Resumen">
+          {RESUMEN.map(function renderCuenta(status) {
+            const col = COLUMNA.get(status);
+            const n = tarjetas.filter((t) => t.status === status && !t.forward).length;
+            return (
+              <li key={status} data-cero={n === 0} style={{ ["--tb-tone" as string]: col?.tone }}>
+                <strong>{n}</strong>
+                <span>
+                  <i aria-hidden="true" />
+                  {col?.label}
+                </span>
+              </li>
+            );
+          })}
+          <li data-cero={tarjetas.filter((t) => esQuickWin(t) && t.status !== "corregido").length === 0} className="tb-resumen__qw">
+            <strong>{tarjetas.filter((t) => esQuickWin(t) && t.status !== "corregido").length}</strong>
+            <span>Quick wins por hacer</span>
+          </li>
+          <li data-cero={pasesSalidos.length === 0}>
+            <strong>{pasesSalidos.length}</strong>
+            <span>{pasesSalidos.length === 1 ? "Pase salió" : "Pases salieron"}</span>
+          </li>
+        </ul>
+      )}
+
       <MotionConfig reducedMotion="user">
+        <section className="tb-parte" aria-labelledby="tb-h-pases">
+          <div className="tb-sec">
+            <div>
+              <h2 id="tb-h-pases" className="tb-h2">
+                Pases
+              </h2>
+            </div>
+          </div>
+
+          {bloqueado ? (
+            <div className="tb-skel" />
+          ) : (
+            <>
+              {pasesActivos.map(renderPase)}
+              <Boton type="button" tam="m" onClick={crearPase}>
+                + Nuevo pase
+              </Boton>
+            </>
+          )}
+
+          {pasesSalidos.length > 0 && (
+            <details className="tb-fold" open>
+              <summary>
+                {pasesSalidos.length} {pasesSalidos.length === 1 ? "pase ya salió" : "pases ya salieron"}
+              </summary>
+              <div className="tb-rows">
+                {pasesSalidos.map(function renderSalido(p) {
+                  const lista = grupos.porPase.get(p.id) ?? [];
+                  return (
+                    <div key={p.id} className="tb-row">
+                      <span className="tb-row__main">{p.nombre}</span>
+                      <span className="tb-row__meta">
+                        {p.fecha ? `Salió ${fechaCorta(p.fecha)} · ` : ""}
+                        {plural(lista.length, "tarjeta", "tarjetas")}
+                      </span>
+                      <Boton type="button" onClick={() => despachar({ op: "editar-pase", id: p.id, cambios: { salio: false } })}>
+                        Reabrir
+                      </Boton>
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
+          )}
+        </section>
         <section className="tb-parte" aria-labelledby="tb-h-pedidos">
           <div className="tb-sec">
             <div>
@@ -1094,7 +1188,7 @@ export default function Tablero({
                 onAbrir={setAbierta}
               />
               <Columna
-                titulo="Quick wins"
+                titulo="Otros pedidos"
                 lista={grupos.quick}
                 hechas={grupos.hechas.quick}
                 zona="pedidos"
@@ -1102,7 +1196,7 @@ export default function Tablero({
                 sobre={sobre === "pedidos"}
                 vacio="Nada pendiente."
                 agregar={{
-                  boton: "Agregar quick win",
+                  boton: "Agregar pedido",
                   placeholder: "Cambiar el texto del banner",
                   onCrear: (titulo) => crearTarjeta(titulo, false),
                 }}
@@ -1131,51 +1225,6 @@ export default function Tablero({
           )}
         </section>
 
-        <section className="tb-parte" aria-labelledby="tb-h-pases">
-          <div className="tb-sec">
-            <div>
-              <h2 id="tb-h-pases" className="tb-h2">
-                Pases
-              </h2>
-            </div>
-          </div>
-
-          {bloqueado ? (
-            <div className="tb-skel" />
-          ) : (
-            <>
-              {pasesActivos.map(renderPase)}
-              <Boton type="button" tam="m" onClick={crearPase}>
-                + Nuevo pase
-              </Boton>
-            </>
-          )}
-
-          {pasesSalidos.length > 0 && (
-            <details className="tb-fold">
-              <summary>
-                {pasesSalidos.length} {pasesSalidos.length === 1 ? "pase ya salió" : "pases ya salieron"}
-              </summary>
-              <div className="tb-rows">
-                {pasesSalidos.map(function renderSalido(p) {
-                  const lista = grupos.porPase.get(p.id) ?? [];
-                  return (
-                    <div key={p.id} className="tb-row">
-                      <span className="tb-row__main">{p.nombre}</span>
-                      <span className="tb-row__meta">
-                        {p.fecha ? `Salió ${fechaCorta(p.fecha)} · ` : ""}
-                        {plural(lista.length, "tarjeta", "tarjetas")}
-                      </span>
-                      <Boton type="button" onClick={() => despachar({ op: "editar-pase", id: p.id, cambios: { salio: false } })}>
-                        Reabrir
-                      </Boton>
-                    </div>
-                  );
-                })}
-              </div>
-            </details>
-          )}
-        </section>
       </MotionConfig>
 
       {tarjetaAbierta && (
@@ -1206,7 +1255,7 @@ export default function Tablero({
           pase={paseAbierto}
           grupos={[
             { titulo: "Polish", lista: grupos.polish },
-            { titulo: "Quick wins", lista: grupos.quick },
+            { titulo: "Otros pedidos", lista: grupos.quick },
             { titulo: "Forward", lista: grupos.forward },
           ]}
           onElegir={(t) => ponerEnPase(t, paseAbierto.id)}

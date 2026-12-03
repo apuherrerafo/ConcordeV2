@@ -7,7 +7,7 @@ import { POLISH_COLUMNS } from "@/app/polish/polishData";
 import { Combobox } from "@/src/components/Combobox";
 import Avatar from "./Avatar";
 import Boton from "./Boton";
-import { PESOS, fechaCorta, haceCuanto, nombreCorto, personaDe, type Nota, type Op, type Pase, type Persona, type Tarjeta } from "./tableroData";
+import { IMPACTOS, PESOS, esQuickWin, fechaCorta, haceCuanto, nombreCorto, personaDe, type Nota, type Op, type Pase, type Persona, type Tarjeta } from "./tableroData";
 
 /**
  * Ficha — una tarjeta abierta sobre el tablero. A la izquierda lo que se decide de ella
@@ -257,6 +257,17 @@ export default function Ficha({
               </div>
             </div>
 
+            {t.status === "bloqueado" && (
+              <Linea
+                key={`motivo-${t.motivo ?? ""}`}
+                label="Qué la bloquea"
+                valor={t.motivo}
+                placeholder="Ej.: falta el endpoint de backend"
+                disabled={bloqueado}
+                onGuardar={(motivo) => onAjustar({ motivo })}
+              />
+            )}
+
             <div className="tb-field">
               <span className="tb-field__label" id="tb-f-peso">Peso</span>
               <div className="tb-seg" role="group" aria-labelledby="tb-f-peso">
@@ -273,6 +284,32 @@ export default function Ficha({
               </div>
               <p className="tb-field__hint">Esfuerzo para dev, del 1 al 3.</p>
             </div>
+
+            <div className="tb-field">
+              <span className="tb-field__label" id="tb-f-impacto">Impacto</span>
+              <div className="tb-seg" role="group" aria-labelledby="tb-f-impacto">
+                <button type="button" aria-pressed={t.impacto === undefined} disabled={bloqueado} onClick={() => onAjustar({ impacto: null })}>
+                  Sin impacto
+                </button>
+                {IMPACTOS.map(function renderImpacto(i) {
+                  return (
+                    <button key={i.valor} type="button" aria-pressed={t.impacto === i.valor} disabled={bloqueado} onClick={() => onAjustar({ impacto: i.valor })}>
+                      {i.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="tb-field__hint">{esQuickWin(t) ? "Quick win: impacto alto y peso 1." : "Cuánto le importa al negocio. Impacto alto con peso 1 es quick win."}</p>
+            </div>
+
+            <Linea
+              key={`porque-${t.porque ?? ""}`}
+              label="Por qué importa"
+              valor={t.porque}
+              placeholder="Una línea: qué gana el usuario o el negocio"
+              disabled={bloqueado}
+              onGuardar={(porque) => onAjustar({ porque })}
+            />
 
             <div onFocusCapture={mostrarLista}>
               <Combobox label="Dónde está" value={sitioActual} onChange={alElegirSitio} options={[...sitios.keys()]} placeholder="Elige dónde" disabled={bloqueado} />
@@ -406,5 +443,40 @@ export default function Ficha({
         </div>
       </div>
     </dialog>
+  );
+}
+
+/** Un texto de una línea que se guarda al salir del campo. Vacío lo borra. */
+function Linea({
+  label,
+  valor,
+  placeholder,
+  disabled,
+  onGuardar,
+}: {
+  label: string;
+  valor?: string;
+  placeholder: string;
+  disabled: boolean;
+  onGuardar: (texto: string | null) => void;
+}): JSX.Element {
+  return (
+    <label className="tb-field">
+      <span className="tb-field__label">{label}</span>
+      <input
+        className="tb-input"
+        defaultValue={valor ?? ""}
+        maxLength={140}
+        placeholder={placeholder}
+        disabled={disabled}
+        onBlur={(e) => {
+          const nuevo = e.currentTarget.value.replace(/\s+/g, " ").trim();
+          if (nuevo !== (valor ?? "")) onGuardar(nuevo || null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+      />
+    </label>
   );
 }
